@@ -1,33 +1,45 @@
 # kryptos-today-audit
 
-Weekly Lighthouse audit of [https://kryptos.today](https://kryptos.today) — runs every Monday 10:00 UTC, publishes a public dashboard at `https://kryptos-today-audit-reports.pages.dev`.
+Weekly Lighthouse + SEO + GEO audit of [https://kryptos.today](https://kryptos.today). Runs every Monday 10:00 UTC; results published to a Basic-Auth-gated Vercel dashboard.
 
 ## Setup
 
 ```bash
 npm install --package-lock-only
-git add package.json package-lock.json .gitignore .github/workflows/audit.yml README.md
-git commit -m "initial audit pipeline"
+git add -A
+git commit -m "migrate to Vercel + Basic Auth"
 gh repo create Fredlumiere/kryptos-today-audit --public --source=. --remote=origin --push
-gh secret set CLOUDFLARE_API_TOKEN
-gh secret set CLOUDFLARE_ACCOUNT_ID
-gh workflow run audit.yml
+
+# Link to Vercel (creates the project on first deploy from CLI)
+vercel link --project=kryptos-audit --yes
+
+# Set Basic Auth env vars in Vercel project (Production env)
+vercel env add AUDIT_USER production       # value: kryptos
+vercel env add AUDIT_PASSWORD production   # value: <strong random>
+
+# Set GH secret for the weekly cron deploy step
+gh secret set VERCEL_TOKEN --repo Fredlumiere/kryptos-today-audit -b "<vercel personal access token>"
+
+# Trigger the first run
+gh workflow run audit.yml --repo Fredlumiere/kryptos-today-audit
 ```
 
-## Cloudflare API token scope
+## Manual one-shot
 
-Custom token, minimum permissions:
-- Account → Cloudflare Pages → Edit
-- User → User Details → Read
-- User → Memberships → Read
-
-Account Resources: **Include → Specific account → {your account}**.
-
-Verify with:
 ```bash
-curl 'https://api.cloudflare.com/client/v4/accounts' -H "Authorization: Bearer $TOKEN" | jq '.result | length'
-# Should return 1+, not 0
+bash run.sh
 ```
+
+Reads `urls.txt`, runs `unlighthouse-ci`, deploys to Vercel production.
+Requires `vercel whoami` to return your account.
+
+## Dashboard access
+
+`https://kryptos-audit.vercel.app` (Vercel auto-assigns; set a custom domain in the Vercel project for a stable link). Behind Basic Auth — credentials live in your password manager, NEVER in this repo.
+
+## What gets audited
+
+The scheduled run feeds Unlighthouse the live `https://kryptos.today/sitemap.xml` so the URL set tracks the site automatically — adding a phase or a theory automatically adds it to the next audit. The manual `urls.txt` is a curated 15-URL set for quick spot-checks.
 
 ## Generating the PDF fix list
 
@@ -35,10 +47,11 @@ After the first audit completes:
 
 ```bash
 mkdir -p pdf-build
-curl -s https://kryptos-today-audit-reports.pages.dev/assets/payload.js -o pdf-build/payload.js
-curl -s https://kryptos-today-audit-reports.pages.dev/ci-result.json -o pdf-build/ci-result.json
-python3 ../seo-foundation/scripts/extract.py
-# Then build the HTML report from templates/report.html, render to PDF with headless Chrome.
+# Replace <user>:<pwd> with the Basic Auth creds
+curl -s -u <user>:<pwd> https://kryptos-audit.vercel.app/assets/payload.js -o pdf-build/payload.js
+curl -s -u <user>:<pwd> https://kryptos-audit.vercel.app/ci-result.json -o pdf-build/ci-result.json
+python3 ~/playbooks/seo-foundation/scripts/extract.py
+# Then build the HTML report from the playbook template, render to PDF with headless Chrome.
 ```
 
-See the parent playbook (`SETUP.md` Phase 3) for the full PDF build flow.
+See `~/playbooks/seo-foundation/SETUP.md` Phase 3 for the full PDF build flow.

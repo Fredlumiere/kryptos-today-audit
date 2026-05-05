@@ -1,10 +1,11 @@
 {
   "name": "kryptos-today-audit",
   "version": "1.0.0",
-  "description": "Scheduled Lighthouse audit of https://kryptos.today published via Cloudflare Pages",
+  "description": "Scheduled Lighthouse + SEO + GEO audit of https://kryptos.today published via Vercel",
   "private": true,
   "scripts": {
-    "audit": "unlighthouse-ci --site https://kryptos.today --build-static --output-path ./dist"
+    "audit": "unlighthouse-ci --site https://kryptos.today --build-static --output-path ./dist --urls https://kryptos.today/sitemap.xml",
+    "build": "echo 'Static output already in ./dist'"
   },
   "devDependencies": {
     "@unlighthouse/cli": "^0.17.0"
